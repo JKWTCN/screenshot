@@ -127,7 +127,9 @@ void MainWindow::mouseMoveEvent(QMouseEvent *event)
         // 拖动模式:移动整个矩形
         QPoint offset = event->pos() - m_dragStartPoint;
         m_selectionRect = m_dragStartRect.translated(offset);
-        update();
+
+        // 拖动时实时更新工具栏位置
+        updateToolbarPosition();
     }
     else
     {
@@ -271,6 +273,9 @@ void MainWindow::updateToolbarPosition()
 
     m_toolbarCancelButton->move(cancelButtonX, buttonY);
     m_toolbarSaveButton->move(saveButtonX, buttonY);
+
+    // 立即更新显示,确保背景和按钮同步
+    update();
 }
 
 void MainWindow::drawToolbar(QPainter &painter)
