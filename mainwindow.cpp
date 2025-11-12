@@ -1,14 +1,256 @@
 #include "mainwindow.h"
 #include "./ui_mainwindow.h"
+#include "httplib.h"
+#include <QJsonObject>
+#include <QJsonDocument>
+#include <QMessageBox>
+#include <QPainter>
+#include <QMouseEvent>
+#include <QPushButton>
+#include <QScreen>
+#include <QApplication>
 
 MainWindow::MainWindow(QWidget *parent)
-    : QMainWindow(parent)
-    , ui(new Ui::MainWindow)
+    : QMainWindow(parent), ui(new Ui::MainWindow), m_isSelecting(false), m_isDragging(false)
 {
     ui->setupUi(this);
+
+    // 先截取屏幕
+    QScreen *screen = QGuiApplication::primaryScreen();
+    if (screen)
+    {
+        m_screenPixmap = screen->grabWindow(0);
+    }
+
+    // 设置窗口为全屏
+    showFullScreen();
+
+    // 设置窗口属性 - 不使用透明背景，避免分层窗口错误
+    setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+
+    setMouseTracking(true);
+
+    // 创建工具栏保存按钮
+    m_toolbarSaveButton = new QPushButton("保存", this);
+    m_toolbarSaveButton->setFixedSize(80, 32);
+    m_toolbarSaveButton->setStyleSheet(
+        "QPushButton {"
+        "   background-color: #0078D4;"
+        "   color: white;"
+        "   border: none;"
+        "   border-radius: 4px;"
+        "   font-size: 14px;"
+        "   font-weight: bold;"
+        "}"
+        "QPushButton:hover {"
+        "   background-color: #106EBE;"
+        "}"
+        "QPushButton:pressed {"
+        "   background-color: #005A9E;"
+        "}");
+    m_toolbarSaveButton->hide(); // 初始隐藏
+    m_toolbarSaveButton->setCursor(Qt::PointingHandCursor);
+
+    // 连接保存按钮的点击信号
+    connect(m_toolbarSaveButton, &QPushButton::clicked, this, &MainWindow::onSaveButtonClicked);
 }
 
 MainWindow::~MainWindow()
 {
     delete ui;
+}
+
+void MainWindow::mousePressEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton)
+    {
+        QPoint pos = event->pos();
+
+        // 检查是否点击在已有的选择区域内(用于拖动)
+        if (!m_selectionRect.isEmpty() && m_selectionRect.contains(pos))
+        {
+            m_isDragging = true;
+            m_dragStartPoint = pos;
+            m_dragStartRect = m_selectionRect;
+        }
+        else
+        {
+            // 开始新的框选
+            m_isSelecting = true;
+            m_startPoint = pos;
+            m_endPoint = pos;
+            m_selectionRect = QRect();
+            m_toolbarSaveButton->hide(); // 隐藏工具栏
+        }
+    }
+}
+
+void MainWindow::mouseMoveEvent(QMouseEvent *event)
+{
+    if (m_isSelecting)
+    {
+        // 框选模式:更新结束点
+        m_endPoint = event->pos();
+        m_selectionRect = QRect(m_startPoint, m_endPoint).normalized();
+        update();
+    }
+    else if (m_isDragging)
+    {
+        // 拖动模式:移动整个矩形
+        QPoint offset = event->pos() - m_dragStartPoint;
+        m_selectionRect = m_dragStartRect.translated(offset);
+        update();
+    }
+}
+
+void MainWindow::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton)
+    {
+        if (m_isSelecting)
+        {
+            m_isSelecting = false;
+            m_selectionRect = QRect(m_startPoint, m_endPoint).normalized();
+
+            // 框选完成后显示工具栏
+            if (!m_selectionRect.isEmpty())
+            {
+                updateToolbarPosition();
+                m_toolbarSaveButton->show();
+                m_toolbarSaveButton->raise();
+            }
+
+            update();
+        }
+        else if (m_isDragging)
+        {
+            m_isDragging = false;
+            // 拖动后更新工具栏位置
+            updateToolbarPosition();
+        }
+    }
+}
+
+void MainWindow::paintEvent(QPaintEvent *event)
+{
+    Q_UNUSED(event);
+
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+
+    if (m_selectionRect.isEmpty())
+    {
+        // 没有选中区域时,绘制截屏背景加半透明遮罩
+        painter.drawPixmap(0, 0, m_screenPixmap);
+        painter.fillRect(rect(), QColor(0, 0, 0, 100));
+    }
+    else
+    {
+        // 有选中区域时,选中区域显示原始截屏,其他区域加遮罩
+        painter.drawPixmap(0, 0, m_screenPixmap);
+
+        // 只在非选中区域绘制遮罩
+        QRegion maskRegion(rect());
+        maskRegion = maskRegion.subtracted(QRegion(m_selectionRect));
+
+        painter.setClipRegion(maskRegion);
+        painter.fillRect(rect(), QColor(0, 0, 0, 100));
+        painter.setClipping(false);
+
+        // 绘制选择框边框(类似Snipaste的蓝色边框)
+        painter.setPen(QPen(QColor(0, 120, 215), 2, Qt::SolidLine));
+        painter.drawRect(m_selectionRect.adjusted(0, 0, -1, -1));
+
+        // 绘制工具栏背景
+        if (!m_toolbarRect.isEmpty())
+        {
+            drawToolbar(painter);
+        }
+    }
+}
+
+void MainWindow::updateToolbarPosition()
+{
+    if (m_selectionRect.isEmpty())
+        return;
+
+    int toolbarWidth = 100;
+    int toolbarHeight = 40;
+    int margin = 5;
+
+    // 工具栏位置在选择框底部中央
+    int toolbarX = m_selectionRect.left() + (m_selectionRect.width() - toolbarWidth) / 2;
+    int toolbarY = m_selectionRect.bottom() + margin;
+
+    // 如果超出屏幕底部,则显示在选择框上方
+    if (toolbarY + toolbarHeight > height())
+    {
+        toolbarY = m_selectionRect.top() - toolbarHeight - margin;
+    }
+
+    // 确保不超出屏幕左右边界
+    if (toolbarX < 0)
+        toolbarX = 0;
+    if (toolbarX + toolbarWidth > width())
+        toolbarX = width() - toolbarWidth;
+
+    m_toolbarRect = QRect(toolbarX, toolbarY, toolbarWidth, toolbarHeight);
+
+    // 更新按钮位置
+    int buttonX = toolbarX + (toolbarWidth - m_toolbarSaveButton->width()) / 2;
+    int buttonY = toolbarY + (toolbarHeight - m_toolbarSaveButton->height()) / 2;
+    m_toolbarSaveButton->move(buttonX, buttonY);
+}
+
+void MainWindow::drawToolbar(QPainter &painter)
+{
+    // 绘制工具栏背景
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(45, 45, 45, 230));
+    painter.drawRoundedRect(m_toolbarRect, 6, 6);
+
+    // 绘制工具栏边框
+    painter.setPen(QPen(QColor(80, 80, 80), 1));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawRoundedRect(m_toolbarRect, 6, 6);
+}
+
+void MainWindow::onSaveButtonClicked()
+{
+    // 创建JSON对象
+    QJsonObject jsonObj;
+    jsonObj["x"] = m_selectionRect.x();
+    jsonObj["y"] = m_selectionRect.y();
+    jsonObj["width"] = m_selectionRect.width();
+    jsonObj["height"] = m_selectionRect.height();
+
+    QJsonDocument jsonDoc(jsonObj);
+    QString jsonString = jsonDoc.toJson(QJsonDocument::Compact);
+
+    // 使用httplib发送POST请求
+    try
+    {
+        httplib::Client cli("localhost", 27431);
+        cli.set_connection_timeout(0, 300000); // 300 milliseconds
+        cli.set_read_timeout(5, 0);            // 5 seconds
+        cli.set_write_timeout(5, 0);           // 5 seconds
+
+        auto res = cli.Post("/area", jsonString.toStdString(), "application/json");
+
+        if (res && res->status == 200)
+        {
+            QMessageBox::information(this, "成功", "区域已保存!");
+            QApplication::quit();
+        }
+        else
+        {
+            QString errorMsg = QString("请求失败! 状态码: %1").arg(res ? res->status : -1);
+            QMessageBox::critical(this, "错误", errorMsg);
+        }
+    }
+    catch (const std::exception &e)
+    {
+        QMessageBox::critical(this, "错误", QString("网络错误: %1").arg(e.what()));
+    }
 }
