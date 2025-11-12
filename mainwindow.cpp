@@ -51,8 +51,30 @@ MainWindow::MainWindow(QWidget *parent)
     m_toolbarSaveButton->hide(); // 初始隐藏
     m_toolbarSaveButton->setCursor(Qt::PointingHandCursor);
 
+    // 创建工具栏取消按钮
+    m_toolbarCancelButton = new QPushButton("取消", this);
+    m_toolbarCancelButton->setFixedSize(80, 32);
+    m_toolbarCancelButton->setStyleSheet(
+        "QPushButton {"
+        "   background-color: #6C6C6C;"
+        "   color: white;"
+        "   border: none;"
+        "   border-radius: 4px;"
+        "   font-size: 14px;"
+        "   font-weight: bold;"
+        "}"
+        "QPushButton:hover {"
+        "   background-color: #7C7C7C;"
+        "}"
+        "QPushButton:pressed {"
+        "   background-color: #5C5C5C;"
+        "}");
+    m_toolbarCancelButton->hide(); // 初始隐藏
+    m_toolbarCancelButton->setCursor(Qt::PointingHandCursor);
+
     // 连接保存按钮的点击信号
     connect(m_toolbarSaveButton, &QPushButton::clicked, this, &MainWindow::onSaveButtonClicked);
+    connect(m_toolbarCancelButton, &QPushButton::clicked, this, &MainWindow::onCancelButtonClicked);
 }
 
 MainWindow::~MainWindow()
@@ -81,6 +103,7 @@ void MainWindow::mousePressEvent(QMouseEvent *event)
             m_endPoint = pos;
             m_selectionRect = QRect();
             m_toolbarSaveButton->hide(); // 隐藏工具栏
+            m_toolbarCancelButton->hide();
         }
     }
 }
@@ -118,6 +141,8 @@ void MainWindow::mouseReleaseEvent(QMouseEvent *event)
                 updateToolbarPosition();
                 m_toolbarSaveButton->show();
                 m_toolbarSaveButton->raise();
+                m_toolbarCancelButton->show();
+                m_toolbarCancelButton->raise();
             }
 
             update();
@@ -174,8 +199,11 @@ void MainWindow::updateToolbarPosition()
     if (m_selectionRect.isEmpty())
         return;
 
-    int toolbarWidth = 100;
-    int toolbarHeight = 40;
+    int buttonWidth = 80;
+    int buttonHeight = 32;
+    int buttonSpacing = 10;
+    int toolbarWidth = buttonWidth * 2 + buttonSpacing + 20; // 两个按钮 + 间距 + 边距
+    int toolbarHeight = buttonHeight + 16;                   // 按钮高度 + 上下边距
     int margin = 5;
 
     // 工具栏位置在选择框底部中央
@@ -196,10 +224,13 @@ void MainWindow::updateToolbarPosition()
 
     m_toolbarRect = QRect(toolbarX, toolbarY, toolbarWidth, toolbarHeight);
 
-    // 更新按钮位置
-    int buttonX = toolbarX + (toolbarWidth - m_toolbarSaveButton->width()) / 2;
-    int buttonY = toolbarY + (toolbarHeight - m_toolbarSaveButton->height()) / 2;
-    m_toolbarSaveButton->move(buttonX, buttonY);
+    // 更新按钮位置 - 取消按钮在左，保存按钮在右
+    int buttonY = toolbarY + (toolbarHeight - buttonHeight) / 2;
+    int cancelButtonX = toolbarX + 10;
+    int saveButtonX = cancelButtonX + buttonWidth + buttonSpacing;
+
+    m_toolbarCancelButton->move(cancelButtonX, buttonY);
+    m_toolbarSaveButton->move(saveButtonX, buttonY);
 }
 
 void MainWindow::drawToolbar(QPainter &painter)
@@ -218,39 +249,46 @@ void MainWindow::drawToolbar(QPainter &painter)
 
 void MainWindow::onSaveButtonClicked()
 {
-    // 创建JSON对象
-    QJsonObject jsonObj;
-    jsonObj["x"] = m_selectionRect.x();
-    jsonObj["y"] = m_selectionRect.y();
-    jsonObj["width"] = m_selectionRect.width();
-    jsonObj["height"] = m_selectionRect.height();
+    // // 创建JSON对象
+    // QJsonObject jsonObj;
+    // jsonObj["x"] = m_selectionRect.x();
+    // jsonObj["y"] = m_selectionRect.y();
+    // jsonObj["width"] = m_selectionRect.width();
+    // jsonObj["height"] = m_selectionRect.height();
 
-    QJsonDocument jsonDoc(jsonObj);
-    QString jsonString = jsonDoc.toJson(QJsonDocument::Compact);
+    // QJsonDocument jsonDoc(jsonObj);
+    // QString jsonString = jsonDoc.toJson(QJsonDocument::Compact);
 
-    // 使用httplib发送POST请求
-    try
-    {
-        httplib::Client cli("localhost", 27431);
-        cli.set_connection_timeout(0, 300000); // 300 milliseconds
-        cli.set_read_timeout(5, 0);            // 5 seconds
-        cli.set_write_timeout(5, 0);           // 5 seconds
+    // // 使用httplib发送POST请求
+    // try
+    // {
+    //     httplib::Client cli("localhost", 27431);
+    //     cli.set_connection_timeout(0, 300000); // 300 milliseconds
+    //     cli.set_read_timeout(5, 0);            // 5 seconds
+    //     cli.set_write_timeout(5, 0);           // 5 seconds
 
-        auto res = cli.Post("/area", jsonString.toStdString(), "application/json");
+    //     auto res = cli.Post("/area", jsonString.toStdString(), "application/json");
 
-        if (res && res->status == 200)
-        {
-            QMessageBox::information(this, "成功", "区域已保存!");
-            QApplication::quit();
-        }
-        else
-        {
-            QString errorMsg = QString("请求失败! 状态码: %1").arg(res ? res->status : -1);
-            QMessageBox::critical(this, "错误", errorMsg);
-        }
-    }
-    catch (const std::exception &e)
-    {
-        QMessageBox::critical(this, "错误", QString("网络错误: %1").arg(e.what()));
-    }
+    //     if (res && res->status == 200)
+    //     {
+    //         QMessageBox::information(this, "成功", "区域已保存!");
+    //         QApplication::quit();
+    //     }
+    //     else
+    //     {
+    //         QString errorMsg = QString("请求失败! 状态码: %1").arg(res ? res->status : -1);
+    //         QMessageBox::critical(this, "错误", errorMsg);
+    //     }
+    // }
+    // catch (const std::exception &e)
+    // {
+    //     QMessageBox::critical(this, "错误", QString("网络错误: %1").arg(e.what()));
+    // }
+    QApplication::quit();
+}
+
+void MainWindow::onCancelButtonClicked()
+{
+    // 关闭应用程序
+    QApplication::quit();
 }

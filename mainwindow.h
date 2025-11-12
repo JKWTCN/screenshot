@@ -40,6 +40,7 @@ protected:
 
 private slots:
     void onSaveButtonClicked();
+    void onCancelButtonClicked();
 
 private:
     Ui::MainWindow *ui;
@@ -53,8 +54,9 @@ private:
     QRect m_dragStartRect;   // 拖动前的矩形
 
     // 工具栏相关
-    QPushButton *m_toolbarSaveButton; // 工具栏保存按钮
-    QRect m_toolbarRect;              // 工具栏区域
+    QPushButton *m_toolbarSaveButton;   // 工具栏保存按钮
+    QPushButton *m_toolbarCancelButton; // 工具栏取消按钮
+    QRect m_toolbarRect;                // 工具栏区域
 
     QPixmap m_screenPixmap; // 屏幕截图
 
