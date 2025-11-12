@@ -223,6 +223,9 @@ void MainWindow::paintEvent(QPaintEvent *event)
         painter.setPen(QPen(QColor(0, 120, 215), 2, Qt::SolidLine));
         painter.drawRect(m_selectionRect.adjusted(0, 0, -1, -1));
 
+        // 绘制坐标和分辨率信息
+        drawSelectionInfo(painter);
+
         // 绘制工具栏背景
         if (!m_toolbarRect.isEmpty())
         {
@@ -282,6 +285,75 @@ void MainWindow::drawToolbar(QPainter &painter)
     painter.setPen(QPen(QColor(80, 80, 80), 1));
     painter.setBrush(Qt::NoBrush);
     painter.drawRoundedRect(m_toolbarRect, 6, 6);
+}
+
+void MainWindow::drawSelectionInfo(QPainter &painter)
+{
+    if (m_selectionRect.isEmpty())
+        return;
+
+    // 准备信息文本
+    QString topLeftText = QString("(%1, %2)")
+                              .arg(m_selectionRect.left())
+                              .arg(m_selectionRect.top());
+    QString bottomRightText = QString("(%1, %2)")
+                                  .arg(m_selectionRect.right())
+                                  .arg(m_selectionRect.bottom());
+    QString sizeText = QString("%1 × %2")
+                           .arg(m_selectionRect.width())
+                           .arg(m_selectionRect.height());
+
+    // 组合成一行文本
+    QString infoText = QString("%1  %2  %3")
+                           .arg(topLeftText)
+                           .arg(sizeText)
+                           .arg(bottomRightText);
+
+    // 设置字体
+    QFont font = painter.font();
+    font.setPointSize(10);
+    font.setBold(true);
+    painter.setFont(font);
+
+    // 计算文本尺寸
+    QFontMetrics fm(font);
+    QRect textRect = fm.boundingRect(infoText);
+    int padding = 8;
+    int infoWidth = textRect.width() + padding * 2;
+    int infoHeight = textRect.height() + padding * 2;
+
+    // 确定信息框位置(在选择框上方)
+    int infoX = m_selectionRect.left();
+    int infoY = m_selectionRect.top() - infoHeight - 5;
+
+    // 如果超出屏幕顶部,则显示在选择框内部上方
+    if (infoY < 0)
+    {
+        infoY = m_selectionRect.top() + 5;
+    }
+
+    // 确保不超出屏幕右边界
+    if (infoX + infoWidth > width())
+    {
+        infoX = width() - infoWidth;
+    }
+
+    QRect infoBackgroundRect(infoX, infoY, infoWidth, infoHeight);
+
+    // 绘制信息背景
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(45, 45, 45, 230));
+    painter.drawRoundedRect(infoBackgroundRect, 4, 4);
+
+    // 绘制信息边框
+    painter.setPen(QPen(QColor(0, 120, 215), 1));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawRoundedRect(infoBackgroundRect, 4, 4);
+
+    // 绘制文本
+    painter.setPen(QColor(255, 255, 255));
+    painter.drawText(infoBackgroundRect, Qt::AlignCenter, infoText);
 }
 
 void MainWindow::onSaveButtonClicked()

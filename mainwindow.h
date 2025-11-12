@@ -60,7 +60,8 @@ private:
 
     QPixmap m_screenPixmap; // 屏幕截图
 
-    void updateToolbarPosition();        // 更新工具栏位置
-    void drawToolbar(QPainter &painter); // 绘制工具栏
+    void updateToolbarPosition();              // 更新工具栏位置
+    void drawToolbar(QPainter &painter);       // 绘制工具栏
+    void drawSelectionInfo(QPainter &painter); // 绘制选择区域信息
 };
 #endif // MAINWINDOW_H
