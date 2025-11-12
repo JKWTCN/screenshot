@@ -30,6 +30,9 @@ MainWindow::MainWindow(QWidget *parent)
 
     setMouseTracking(true);
 
+    // 设置默认鼠标光标为十字形状
+    setCursor(Qt::CrossCursor);
+
     // 创建工具栏保存按钮
     m_toolbarSaveButton = new QPushButton("保存", this);
     m_toolbarSaveButton->setFixedSize(80, 32);
@@ -94,6 +97,7 @@ void MainWindow::mousePressEvent(QMouseEvent *event)
             m_isDragging = true;
             m_dragStartPoint = pos;
             m_dragStartRect = m_selectionRect;
+            setCursor(Qt::SizeAllCursor); // 拖动时使用移动光标
         }
         else
         {
@@ -104,6 +108,7 @@ void MainWindow::mousePressEvent(QMouseEvent *event)
             m_selectionRect = QRect();
             m_toolbarSaveButton->hide(); // 隐藏工具栏
             m_toolbarCancelButton->hide();
+            setCursor(Qt::CrossCursor); // 框选时使用十字光标
         }
     }
 }
@@ -123,6 +128,18 @@ void MainWindow::mouseMoveEvent(QMouseEvent *event)
         QPoint offset = event->pos() - m_dragStartPoint;
         m_selectionRect = m_dragStartRect.translated(offset);
         update();
+    }
+    else
+    {
+        // 根据鼠标位置更新光标
+        if (!m_selectionRect.isEmpty() && m_selectionRect.contains(event->pos()))
+        {
+            setCursor(Qt::SizeAllCursor); // 在选择区域内显示移动光标
+        }
+        else
+        {
+            setCursor(Qt::CrossCursor); // 其他区域显示十字光标
+        }
     }
 }
 
@@ -145,6 +162,16 @@ void MainWindow::mouseReleaseEvent(QMouseEvent *event)
                 m_toolbarCancelButton->raise();
             }
 
+            // 根据鼠标位置设置光标
+            if (!m_selectionRect.isEmpty() && m_selectionRect.contains(event->pos()))
+            {
+                setCursor(Qt::SizeAllCursor);
+            }
+            else
+            {
+                setCursor(Qt::CrossCursor);
+            }
+
             update();
         }
         else if (m_isDragging)
@@ -152,6 +179,16 @@ void MainWindow::mouseReleaseEvent(QMouseEvent *event)
             m_isDragging = false;
             // 拖动后更新工具栏位置
             updateToolbarPosition();
+
+            // 根据鼠标位置设置光标
+            if (!m_selectionRect.isEmpty() && m_selectionRect.contains(event->pos()))
+            {
+                setCursor(Qt::SizeAllCursor);
+            }
+            else
+            {
+                setCursor(Qt::CrossCursor);
+            }
         }
     }
 }
