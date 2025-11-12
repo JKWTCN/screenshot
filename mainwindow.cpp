@@ -6,6 +6,7 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QMouseEvent>
+#include <QKeyEvent>
 #include <QPushButton>
 #include <QScreen>
 #include <QApplication>
@@ -195,6 +196,28 @@ void MainWindow::mouseReleaseEvent(QMouseEvent *event)
     }
 }
 
+void MainWindow::keyPressEvent(QKeyEvent *event)
+{
+    // Enter键保存 (支持回车键和小键盘回车键)
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+    {
+        // 只有在有选择区域且工具栏可见时才响应
+        if (!m_selectionRect.isEmpty() && m_toolbarSaveButton->isVisible())
+        {
+            onSaveButtonClicked();
+        }
+    }
+    // Esc键取消
+    else if (event->key() == Qt::Key_Escape)
+    {
+        onCancelButtonClicked();
+    }
+    else
+    {
+        QMainWindow::keyPressEvent(event);
+    }
+}
+
 void MainWindow::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
@@ -228,8 +251,8 @@ void MainWindow::paintEvent(QPaintEvent *event)
         // 绘制坐标和分辨率信息
         drawSelectionInfo(painter);
 
-        // 绘制工具栏背景
-        if (!m_toolbarRect.isEmpty())
+        // 绘制工具栏背景 (只在非框选状态下绘制)
+        if (!m_toolbarRect.isEmpty() && !m_isSelecting)
         {
             drawToolbar(painter);
         }
